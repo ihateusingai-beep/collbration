@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>合作學習分組系統</title>
+
+    <!-- React 18 & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel (for JSX) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- SheetJS (Excel processing) -->
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    
+    <!-- Canvas Confetti (Fireworks) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        roleRed: '#FECaca',
+                        roleBlue: '#BFDBFE',
+                        roleGreen: '#BBF7D0',
+                        roleYellow: '#FEF08A',
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'bounce-short': 'bounce 0.5s 1',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                        'pop-in': 'popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+                        'clap': 'clap 0.5s infinite ease-in-out',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(10px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.5)' },
+                            '100%': { opacity: '1', transform: 'scale(1)' },
+                        },
+                        clap: {
+                            '0%, 100%': { transform: 'scale(1) rotate(0deg)' },
+                            '50%': { transform: 'scale(1.3) rotate(-15deg)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Base Styles */
+        body {
+            font-family: "Microsoft JhengHei", "Heiti TC", "Noto Sans TC", sans-serif;
+            background-color: #f3f4f6;
+            -webkit-print-color-adjust: exact;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        /* Holographic FAB Effect */
+        .holo-btn {
+            background: linear-gradient(135deg, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.2) 100%);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.8);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        .holo-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+        }
+        .holo-btn::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(
+                45deg,
+                transparent 40%,
+                rgba(0, 255, 255, 0.4) 45%,
+                rgba(255, 0, 255, 0.4) 55%,
+                transparent 60%
+            );
+            transform: rotate(45deg);
+            animation: holoShift 4s infinite linear;
+            pointer-events: none;
+        }
+        @keyframes holoShift {
+            0% { transform: rotate(45deg) translateY(-30%); }
+            100% { transform: rotate(45deg) translateY(30%); }
+        }
+
+        /* Drag State */
+        .drag-over {
+            border: 2px dashed #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+
+        /* Print Styles */
+        @media print {
+            @page {
+                size: landscape; /* 橫向列印 */
+                margin: 1.0cm;
+            }
+            body {
+                background: white;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            
+            /* Inputs convert to text-like appearance */
+            input, select, textarea {
+                border: none !important;
+                background: transparent !important;
+                resize: none;
+                padding: 0;
+                box-shadow: none !important;
+                appearance: none;
+            }
+            
+            /* Handle empty inputs with underlines */
+            input:placeholder-shown {
+                border-bottom: 1px solid #000 !important;
+                min-width: 100px;
+            }
+            
+            /* Avoid breaking cards across pages */
+            .group-card, .class-rules, tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            
+            /* Ensure background colors print */
+            .bg-red-100 { background-color: #fee2e2 !important; }
+            .bg-blue-100 { background-color: #dbeafe !important; }
+            .bg-green-100 { background-color: #dcfce7 !important; }
+            .bg-yellow-100 { background-color: #fef9c3 !important; }
+            
+            /* Custom Table Borders for Print */
+            table, th, td {
+                border: 1px solid #000 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- Sound Effect Utility (Synthesizer) ---
+        // 1. Success Fanfare (Existing)
+        const playSuccessSound = () => {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const now = ctx.currentTime;
+                
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.1);
+                    gain.gain.setValueAtTime(0, now + i * 0.1);
+                    gain.gain.linearRampToValueAtTime(0.1, now + i * 0.1 + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.5);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.1);
+                    osc.stop(now + i * 0.1 + 0.6);
+                });
+            } catch (e) { console.error("Audio error", e); }
+        };
+
+        // 2. Clap Sound (New) - Simulating applause with filtered noise
+        const playClapSound = () => {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const t = ctx.currentTime;
+
+                // Create noise buffer
+                const bufferSize = ctx.sampleRate * 2; // 2 seconds buffer
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                // Create multiple claps
+                for (let i = 0; i < 20; i++) {
+                    const source = ctx.createBufferSource();
+                    source.buffer = buffer;
+                    
+                    const gain = ctx.createGain();
+                    const filter = ctx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.value = 800 + Math.random() * 400; // Varying pitch
+                    filter.Q.value = 1;
+
+                    // Random timing
+                    const start = t + Math.random() * 0.15; 
+                    const duration = 0.08 + Math.random() * 0.05;
+
+                    gain.gain.setValueAtTime(0, start);
+                    gain.gain.linearRampToValueAtTime(0.2, start + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+                    source.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(ctx.destination);
+                    
+                    source.start(start);
+                    source.stop(start + duration + 0.1);
+                }
+            } catch (e) { console.error("Clap audio error", e); }
+        };
+
+        // --- Icons (Lucide Style Inline SVGs) ---
+        const Icon = ({ path, className, ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>{path}</svg>
+        );
+
+        const Icons = {
+            Save: (p) => <Icon path={<><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></>} {...p} />,
+            Upload: (p) => <Icon path={<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></>} {...p} />,
+            Printer: (p) => <Icon path={<><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></>} {...p} />,
+            Trash: (p) => <Icon path={<><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>} {...p} />,
+            User: (p) => <Icon path={<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>} {...p} />,
+            Download: (p) => <Icon path={<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></>} {...p} />,
+            Refresh: (p) => <Icon path={<><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></>} {...p} />,
+            Medal: ({className, ...props}) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={className} {...props}>
+                    <path fillRule="evenodd" d="M5.166 2.621v.858c-1.035.148-2.059.33-3.071.543a.75.75 0 00-.584.859 6.753 6.753 0 006.138 5.6 6.73 6.73 0 002.743 1.346A6.707 6.707 0 019.279 15H8.54c-1.036 0-1.875.84-1.875 1.875V19.5h-.75a2.25 2.25 0 00-2.25 2.25c0 .414.336.75.75.75h15a.75.75 0 00.75-.75 2.25 2.25 0 00-2.25-2.25h-.75v-2.625c0-1.036-.84-1.875-1.875-1.875h-.739a6.706 6.706 0 01-1.112-3.173 6.73 6.73 0 002.743-1.347 6.753 6.753 0 006.139-5.6.75.75 0 00-.585-.858 47.077 47.077 0 00-3.07-.543V2.62a.75.75 0 00-.658-.744 49.22 49.22 0 00-6.093-.377c-2.063 0-4.096.128-6.093.377a.75.75 0 00-.657.744zm0 2.629c0 1.196.312 2.32.857 3.294A5.266 5.266 0 013.16 5.337a45.6 45.6 0 012.006-.348v.262zm13.668 0c.668.114 1.337.23 2.006.348-.285 1.258-.87 2.42-1.697 3.385.545-.974.857-2.098.857-3.294v-.262z" clipRule="evenodd" />
+                </svg>
+            ),
+            Computer: (p) => <Icon path={<><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></>} {...p} />,
+            X: (p) => <Icon path={<><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>} {...p} />,
+            Image: (p) => <Icon path={<><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></>} {...p} />,
+        };
+
+        // --- Initial State & Config ---
+        const DEFAULT_ROLES = [
+            { id: 'r1', name: '組長', desc: '統籌組員', color: 'bg-red-100' },
+            { id: 'r2', name: '文字繪圖設計師', desc: '記錄與繪圖', color: 'bg-blue-100' },
+            { id: 'r3', name: '滙報大使', desc: '上台報告', color: 'bg-green-100' },
+            { id: 'r4', name: '貼圖排板專員', desc: '整理版面', color: 'bg-yellow-100' },
+        ];
+
+        const generateClasses = () => {
+            const list = [];
+            ['P1','P2','P3','P4','P5','P6','S1','S2','S3','S4','S5','S6'].forEach(lvl => {
+                ['A','B'].forEach(cls => list.push(`${lvl}${cls}`));
+            });
+            return list;
+        };
+        const CLASS_LIST = generateClasses();
+        const SUBJECTS = ['語文', '數學', '人文', '科學', '常識', '其他'];
+        
+        const INITIAL_GROUPS = Array.from({ length: 4 }, (_, i) => ({
+            id: `g${i + 1}`,
+            name: `${i + 1}`,
+            score: 0,
+            isHonor: false,
+            logo: null // 新增 logo 欄位
+        }));
+
+        const INITIAL_STATE = {
+            meta: {
+                class: 'P1A',
+                date: new Date().toISOString().split('T')[0],
+                subject: '語文',
+                otherSubject: '',
+                topic: '',
+                rules: '1. 專心聆聽，不插嘴。\n2. 積極參與，互相幫助。\n3. 音量適中，不影響他人。\n4. 尊重組員，欣賞他人意見。'
+            },
+            students: [],
+            groups: INITIAL_GROUPS,
+            roles: DEFAULT_ROLES,
+            viewMode: 'table'
+        };
+
+        const generateId = () => Math.random().toString(36).substr(2, 9);
+
+        // --- Main Component ---
+        const App = () => {
+            const [state, setState] = React.useState(() => {
+                try {
+                    const saved = localStorage.getItem('coop_learning_state');
+                    return saved ? JSON.parse(saved) : INITIAL_STATE;
+                } catch (e) {
+                    console.error("State load error:", e);
+                    return INITIAL_STATE;
+                }
+            });
+
+            const [notification, setNotification] = React.useState(null);
+            const [honorPopup, setHonorPopup] = React.useState(null); // { name: '1', show: boolean }
+            const [showImportModal, setShowImportModal] = React.useState(false);
+            const [importText, setImportText] = React.useState('');
+            
+            // Ref for JSON Import Button
+            const jsonImportRef = React.useRef(null);
+            const dragItemRef = React.useRef(null); 
+
+            // --- Effects ---
+            React.useEffect(() => {
+                const saved = localStorage.getItem('coop_learning_state');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    showNotify(`✅ 已載入上次設定 (${parsed.meta.date})`, 'success');
+                }
+            }, []);
+
+            React.useEffect(() => {
+                try {
+                    localStorage.setItem('coop_learning_state', JSON.stringify(state));
+                } catch (e) {
+                    console.error("Storage full");
+                    showNotify('⚠️ 儲存空間不足，請使用匯出功能備份', 'error');
+                }
+            }, [state]);
+
+            const showNotify = (msg, type = 'success') => {
+                setNotification({ msg, type });
+                setTimeout(() => setNotification(null), 3500);
+            };
+
+            // --- Handlers ---
+            const handleMetaChange = (field, value) => {
+                setState(prev => ({ ...prev, meta: { ...prev.meta, [field]: value } }));
+            };
+
+            const handleScore = (action, groupId = null) => {
+                let msg = '';
+                setState(prev => {
+                    const newGroups = prev.groups.map(g => {
+                        if (action === 'reset') return { ...g, score: 0, isHonor: false };
+                        if (action === 'all+') return { ...g, score: g.score + 1 };
+                        if (action === 'all-') return { ...g, score: Math.max(0, g.score - 1) };
+                        if (groupId && g.id === groupId) {
+                            if (action === '+') return { ...g, score: g.score + 1 };
+                            if (action === '-') return { ...g, score: Math.max(0, g.score - 1) };
+                            if (action === 'honor') {
+                                if(!g.isHonor) {
+                                    // Trigger Honor Effects
+                                    setTimeout(() => {
+                                        triggerConfetti();
+                                        playClapSound(); // Play clap sound
+                                        
+                                        // Random Message Logic
+                                        const messages = ['好齊心！', '100分！', '好清晰！'];
+                                        const randomMsg = messages[Math.floor(Math.random() * messages.length)];
+                                        
+                                        setHonorPopup({ name: g.name, msg: randomMsg }); // Show popup
+                                        setTimeout(() => setHonorPopup(null), 2500); // Hide after 2.5s
+                                    }, 0);
+                                }
+                                return { ...g, isHonor: !g.isHonor };
+                            }
+                        }
+                        return g;
+                    });
+                    return { ...prev, groups: newGroups };
+                });
+                
+                if(action === 'all+') msg = '💾 全體加分已儲存';
+                if(action === 'reset') msg = '💾 分數已歸零';
+                if(msg) showNotify(msg);
+            };
+
+            const triggerGlobalPraise = () => {
+                playClapSound();
+                triggerConfetti();
+                setHonorPopup({ name: null, msg: '12123, 拍拍拍拍拍', emoji: '👏' });
+                // 修改此处：將顯示時間從 3000 改為 5000 (5秒)
+                setTimeout(() => setHonorPopup(null), 5000);
+            };
+
+            const triggerConfetti = () => {
+                // We keep playSuccessSound for non-honor confetti triggers if any, 
+                // but for honor we use playClapSound in the handler.
+                // playSuccessSound(); 
+                confetti({
+                    particleCount: 150,
+                    spread: 80,
+                    origin: { y: 0.6 },
+                    colors: ['#FFE135', '#22C55E', '#3B82F6', '#EF4444']
+                });
+            };
+
+            // Student Logic
+            const removeStudent = (id) => {
+                setState(prev => ({ ...prev, students: prev.students.filter(s => s.id !== id) }));
+            };
+
+            const unassignStudent = (id) => {
+                setState(prev => ({
+                    ...prev,
+                    students: prev.students.map(s => s.id === id ? { ...s, assignedGroupId: null, assignedRoleId: null } : s)
+                }));
+            };
+
+            const resetAllGrouping = () => {
+                if(!confirm('確定要重置所有分組嗎？學生將回到未分組清單。')) return;
+                setState(prev => ({
+                    ...prev,
+                    students: prev.students.map(s => ({ ...s, assignedGroupId: null, assignedRoleId: null }))
+                }));
+                showNotify('🔄 已重置所有分組');
+            };
+
+            const autoFill = () => {
+                setState(prev => {
+                    const unassigned = prev.students.filter(s => !s.assignedGroupId);
+                    if (unassigned.length === 0) {
+                        showNotify('⚠️ 沒有未分組學生');
+                        return prev;
+                    }
+                    
+                    const newStudents = [...prev.students];
+                    let uIdx = 0;
+                    
+                    for (let rIdx = 0; rIdx < prev.roles.length; rIdx++) {
+                         for (let gIdx = 0; gIdx < prev.groups.length; gIdx++) {
+                             if (uIdx >= unassigned.length) break;
+                             const groupId = prev.groups[gIdx].id;
+                             const roleId = prev.roles[rIdx].id;
+                             const isTaken = newStudents.some(s => s.assignedGroupId === groupId && s.assignedRoleId === roleId);
+                             
+                             if (!isTaken) {
+                                 const targetStudentId = unassigned[uIdx].id;
+                                 const sIndex = newStudents.findIndex(s => s.id === targetStudentId);
+                                 newStudents[sIndex] = { ...newStudents[sIndex], assignedGroupId: groupId, assignedRoleId: roleId };
+                                 uIdx++;
+                             }
+                         }
+                    }
+                    return { ...prev, students: newStudents };
+                });
+                showNotify('🤖 自動分組完成');
+            };
+
+            // Image Upload Logic
+            const handleGroupLogoUpload = (e, groupId) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                if (file.size > 1024 * 1024) { // 1MB limit check
+                    alert('圖片過大，建議使用 1MB 以下的圖片以確保儲存功能正常。');
+                }
+
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    setState(prev => ({
+                        ...prev,
+                        groups: prev.groups.map(g => g.id === groupId ? { ...g, logo: evt.target.result } : g)
+                    }));
+                };
+                reader.readAsDataURL(file);
+                e.target.value = ''; // allow re-upload same file
+            };
+
+            // Import Export Handlers (Omitted for brevity, logic same as before)
+            const handleExcelImport = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const wb = XLSX.read(evt.target.result, { type: 'binary' });
+                        const ws = wb.Sheets[wb.SheetNames[0]];
+                        const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
+                        const newStudents = [];
+                        data.forEach(row => {
+                            if(row[0] && typeof row[0] === 'string' && row[0].trim() !== '班級') {
+                                newStudents.push({ id: generateId(), name: row[0].trim(), assignedGroupId: null, assignedRoleId: null });
+                            }
+                        });
+                        setState(prev => ({ ...prev, students: [...prev.students, ...newStudents] }));
+                        setShowImportModal(false);
+                        showNotify(`📥 已匯入 ${newStudents.length} 位學生`);
+                    } catch (err) { alert('匯入失敗'); }
+                };
+                reader.readAsBinaryString(file);
+                e.target.value = '';
+            };
+
+            const handleBackupImport = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const parsed = JSON.parse(evt.target.result);
+                        if(parsed.meta && parsed.students) {
+                            setState(parsed);
+                            setShowImportModal(false);
+                            if(jsonImportRef.current) jsonImportRef.current.value = ''; // Reset external input too
+                            showNotify('✅ 備份還原成功');
+                        }
+                    } catch(err) { alert('檔案格式錯誤'); }
+                }
+                reader.readAsText(file);
+                e.target.value = '';
+            };
+
+            const handleExportExcel = () => {
+                const rows = [];
+                rows.push(['班級', '日期', '學科', '探究主題', '組名', '職務名稱', '學生名單', '各組分數']);
+                state.groups.forEach(g => {
+                    state.roles.forEach(r => {
+                        const student = state.students.find(s => s.assignedGroupId === g.id && s.assignedRoleId === r.id);
+                        rows.push([state.meta.class, state.meta.date, state.meta.subject, state.meta.topic, g.name, r.name, student ? student.name : '', g.score]);
+                    });
+                });
+                rows.push(['', '', '', '', '', '', '', '']);
+                rows.push(['班級公約', state.meta.rules]);
+                const ws = XLSX.utils.aoa_to_sheet(rows);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "分組名單");
+                XLSX.writeFile(wb, `分組名單_${state.meta.class}_${state.meta.date}.xlsx`);
+            };
+
+            const handleBackupExport = () => {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
+                const node = document.createElement('a');
+                node.href = dataStr;
+                node.download = `分組設定備份_${state.meta.date.replace(/-/g, '')}.json`;
+                document.body.appendChild(node);
+                node.click();
+                node.remove();
+            };
+
+            const parseTextImport = () => {
+                const lines = importText.split(/[\n,，]+/).map(s => s.trim()).filter(s => s);
+                if (lines.length === 0) return;
+                const newStudents = lines.map(name => ({ id: generateId(), name, assignedGroupId: null, assignedRoleId: null }));
+                setState(prev => ({ ...prev, students: [...prev.students, ...newStudents] }));
+                setImportText('');
+                setShowImportModal(false);
+                showNotify(`📥 已新增 ${newStudents.length} 位學生`);
+            };
+
+            // Drag and Drop Handlers (Same as before)
+            const handleDragStart = (e, studentId) => { e.dataTransfer.effectAllowed = 'move'; dragItemRef.current = studentId; e.currentTarget.style.opacity = '0.5'; };
+            const handleDragEnd = (e) => { e.currentTarget.style.opacity = '1'; };
+            const handleDragOver = (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; };
+            const handleDropToRole = (e, targetGroupId, targetRoleId) => {
+                e.preventDefault();
+                const studentId = dragItemRef.current;
+                if (!studentId) return;
+                setState(prev => {
+                    const sIndex = prev.students.findIndex(s => s.id === studentId);
+                    if (sIndex === -1) return prev;
+                    const newStudents = [...prev.students];
+                    const sourceStudent = newStudents[sIndex];
+                    const occupierIndex = newStudents.findIndex(s => s.assignedGroupId === targetGroupId && s.assignedRoleId === targetRoleId);
+                    if (occupierIndex > -1) {
+                        newStudents[occupierIndex] = { ...newStudents[occupierIndex], assignedGroupId: sourceStudent.assignedGroupId, assignedRoleId: sourceStudent.assignedRoleId };
+                    }
+                    newStudents[sIndex] = { ...sourceStudent, assignedGroupId: targetGroupId, assignedRoleId: targetRoleId };
+                    return { ...prev, students: newStudents };
+                });
+                showNotify('💾 移動已儲存');
+                dragItemRef.current = null;
+            };
+            const handleDropToUnassigned = (e) => {
+                e.preventDefault();
+                const studentId = dragItemRef.current;
+                if (!studentId) return;
+                unassignStudent(studentId);
+                dragItemRef.current = null;
+            };
+
+            const getStudent = (groupId, roleId) => state.students.find(s => s.assignedGroupId === groupId && s.assignedRoleId === roleId);
+
+            return (
+                <div className="flex flex-col h-screen overflow-hidden text-gray-800 relative">
+                    
+                    {/* --- POPUP FOR HONOR GROUP (New) --- */}
+                    {honorPopup && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none no-print">
+                            <div className="bg-gradient-to-r from-yellow-300 to-yellow-500 text-yellow-900 px-10 py-8 rounded-3xl shadow-2xl border-4 border-white transform animate-pop-in flex flex-col items-center gap-2 relative overflow-hidden min-w-[300px]">
+                                <div className="absolute inset-0 bg-white/20"></div>
+                                {/* 修改此處：將 animate-bounce-short 改為 animate-clap */}
+                                <div className="text-6xl animate-clap">{honorPopup.emoji || '👏'}</div>
+                                {honorPopup.name && <div className="text-4xl font-black tracking-tight text-white drop-shadow-md z-10">{honorPopup.name} 組</div>}
+                                {/* 顯示訊息 */}
+                                <div className="text-3xl font-bold text-yellow-800 z-10">{honorPopup.msg}</div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* --- HEADER --- */}
+                    <header className="bg-white border-b shadow-sm px-4 py-2 flex-shrink-0 no-print z-20 relative">
+                         {/* Hidden Input for JSON Import */}
+                        <input type="file" ref={jsonImportRef} onChange={handleBackupImport} accept=".json" className="hidden" />
+
+                        <div className="flex justify-between items-center mb-3">
+                            <div className="flex items-center gap-2">
+                                <div className="p-2 bg-blue-100 rounded-lg text-blue-600">
+                                    <Icons.User className="w-6 h-6"/>
+                                </div>
+                                <h1 className="text-xl font-bold tracking-tight">合作學習分組系統</h1>
+                            </div>
+                            {notification && (
+                                <div className={`absolute left-1/2 transform -translate-x-1/2 top-4 px-4 py-2 rounded-full shadow-lg text-sm font-bold flex items-center gap-2 animate-slide-up z-50 ${notification.type === 'error' ? 'bg-red-500 text-white' : 'bg-green-600 text-white'}`}>
+                                    {notification.msg}
+                                </div>
+                            )}
+                            <div className="flex gap-2">
+                                <button onClick={() => setShowImportModal(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition"><Icons.Upload className="w-4 h-4"/> 匯入/還原</button>
+                                <button onClick={handleExportExcel} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-green-700 bg-green-50 hover:bg-green-100 transition"><Icons.Download className="w-4 h-4"/> 匯出 Excel</button>
+                                <button onClick={handleBackupExport} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 transition"><Icons.Save className="w-4 h-4"/> 備份 JSON</button>
+                                <button onClick={() => jsonImportRef.current.click()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-orange-700 bg-orange-50 hover:bg-orange-100 transition"><Icons.Upload className="w-4 h-4"/> 匯入 JSON</button>
+                                <button onClick={() => window.print()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-purple-700 bg-purple-50 hover:bg-purple-100 transition"><Icons.Printer className="w-4 h-4"/> 列印</button>
+                            </div>
+                        </div>
+
+                        {/* Control Bar */}
+                        <div className="bg-gray-50 rounded-lg p-2 border flex flex-wrap gap-x-4 gap-y-2 items-center">
+                            <div className="flex items-center gap-2"><label className="text-xs font-bold text-gray-500 uppercase">班級</label><select className="border rounded px-2 py-1 text-sm font-medium bg-white focus:ring-2 focus:ring-blue-200 outline-none" value={state.meta.class} onChange={(e) => handleMetaChange('class', e.target.value)}>{CLASS_LIST.map(c => <option key={c} value={c}>{c}</option>)}</select></div>
+                            <div className="flex items-center gap-2"><label className="text-xs font-bold text-gray-500 uppercase">日期</label><input type="date" className="border rounded px-2 py-1 text-sm bg-white focus:ring-2 focus:ring-blue-200 outline-none" value={state.meta.date} onChange={(e) => handleMetaChange('date', e.target.value)}/></div>
+                            <div className="flex items-center gap-2"><label className="text-xs font-bold text-gray-500 uppercase">學科</label><select className="border rounded px-2 py-1 text-sm bg-white focus:ring-2 focus:ring-blue-200 outline-none" value={state.meta.subject} onChange={(e) => handleMetaChange('subject', e.target.value)}>{SUBJECTS.map(s => <option key={s} value={s}>{s}</option>)}</select>{state.meta.subject === '其他' && (<input type="text" placeholder="輸入學科" className="border rounded px-2 py-1 text-sm w-24 bg-white" value={state.meta.otherSubject} onChange={(e) => handleMetaChange('otherSubject', e.target.value)}/>)}</div>
+                            <div className="flex items-center gap-2 flex-grow min-w-[200px]"><label className="text-xs font-bold text-gray-500 uppercase">主題</label><input type="text" className="border rounded px-2 py-1 text-sm w-full bg-white focus:ring-2 focus:ring-blue-200 outline-none" value={state.meta.topic} onChange={(e) => handleMetaChange('topic', e.target.value)} placeholder="探究主題..."/></div>
+                            <div className="flex items-center gap-1 pl-4 border-l border-gray-300"><span className="text-xs font-bold text-gray-500 mr-2">全班計分</span><button onClick={() => handleScore('all+')} className="bg-white border hover:bg-yellow-50 text-yellow-600 px-3 py-1 rounded text-xs font-bold shadow-sm transition">+1 全體</button><button onClick={() => handleScore('all-')} className="bg-white border hover:bg-gray-100 text-gray-600 px-3 py-1 rounded text-xs font-bold shadow-sm transition">-1 全體</button><button onClick={() => confirm('確定要將所有分數歸零嗎？') && handleScore('reset')} className="ml-2 bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1 rounded text-xs font-bold transition">歸零</button></div>
+                        </div>
+                    </header>
+
+                    {/* Print Header */}
+                    <div className="hidden print-only p-6 border-b-2 border-black mb-4">
+                        <h1 className="text-3xl font-bold text-center mb-6">合作學習分組名單</h1>
+                        <div className="grid grid-cols-2 gap-y-4 gap-x-8 text-lg">
+                            <div className="flex"><span className="font-bold w-20">班級：</span>{state.meta.class || '__________'}</div>
+                            <div className="flex"><span className="font-bold w-20">日期：</span>{state.meta.date || '__________'}</div>
+                            <div className="flex"><span className="font-bold w-20">學科：</span>{state.meta.subject === '其他' ? state.meta.otherSubject : state.meta.subject}</div>
+                            <div className="flex"><span className="font-bold w-20">主題：</span><span className="flex-grow border-b border-black h-6">{state.meta.topic}</span></div>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-1 overflow-hidden">
+                        
+                        {/* --- SIDEBAR --- */}
+                        <aside className="w-72 bg-white border-r flex flex-col no-print z-10 shadow-lg" onDragOver={handleDragOver} onDrop={handleDropToUnassigned}>
+                            <div className="p-4 bg-gray-50 border-b">
+                                <h2 className="font-bold text-gray-800 flex justify-between items-center">
+                                    未分組名單 <span className="bg-blue-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">{state.students.filter(s => !s.assignedGroupId).length}</span>
+                                </h2>
+                                <div className="mt-3 grid grid-cols-2 gap-2"><button onClick={autoFill} className="bg-blue-600 hover:bg-blue-700 text-white text-xs py-2 rounded shadow-sm transition font-medium">✨ 自動填入</button><button onClick={resetAllGrouping} className="bg-white border hover:bg-gray-50 text-gray-700 text-xs py-2 rounded shadow-sm transition font-medium">🔄 重置分組</button></div>
+                            </div>
+                            <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-gray-50/30">
+                                {state.students.filter(s => !s.assignedGroupId).length === 0 ? (
+                                    <div className="text-center text-gray-400 text-sm mt-10 p-6 border-2 border-dashed rounded-xl mx-2"><p className="mb-2">📭</p><p>名單是空的</p><p className="text-xs mt-1">請點擊上方「匯入」按鈕</p></div>
+                                ) : (
+                                    state.students.filter(s => !s.assignedGroupId).map(student => (
+                                        <div key={student.id} draggable onDragStart={(e) => handleDragStart(e, student.id)} onDragEnd={handleDragEnd} className="bg-white border border-gray-200 rounded-lg p-3 flex justify-between items-center shadow-sm cursor-move hover:border-blue-400 hover:shadow-md transition group">
+                                            <span className="font-bold text-gray-700">{student.name}</span><button onClick={() => removeStudent(student.id)} className="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition p-1" title="刪除"><Icons.X className="w-4 h-4"/></button>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                            <div className="p-4 border-t bg-gray-50">
+                                <h3 className="font-bold text-xs text-gray-500 mb-3 uppercase tracking-wider">職務定義</h3>
+                                <div className="space-y-3">
+                                    {state.roles.map(role => (
+                                        <div key={role.id} className="text-xs">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <div className={`w-3 h-3 rounded-full shadow-sm ${role.color}`}></div>
+                                                <input value={role.name} onChange={(e) => setState(p => ({ ...p, roles: p.roles.map(r => r.id === role.id ? {...r, name: e.target.value} : r) }))} className="bg-transparent border-b border-dashed border-gray-300 focus:border-blue-500 w-full outline-none font-bold text-gray-700"/>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </aside>
+
+                        {/* --- MAIN CONTENT --- */}
+                        <main className="flex-1 flex flex-col overflow-hidden bg-gray-100">
+                            <div className="px-6 py-3 flex justify-end no-print">
+                                <div className="bg-white rounded-lg p-1 shadow-sm border flex text-sm">
+                                    <button onClick={() => setState(p => ({...p, viewMode: 'table'}))} className={`px-4 py-1.5 rounded-md transition font-medium ${state.viewMode === 'table' ? 'bg-blue-100 text-blue-700' : 'text-gray-500 hover:bg-gray-50'}`}>表格模式</button>
+                                    <button onClick={() => setState(p => ({...p, viewMode: 'card'}))} className={`px-4 py-1.5 rounded-md transition font-medium ${state.viewMode === 'card' ? 'bg-blue-100 text-blue-700' : 'text-gray-500 hover:bg-gray-50'}`}>卡片模式</button>
+                                </div>
+                            </div>
+
+                            <div className="flex-1 overflow-y-auto p-6 pt-0">
+                                {state.viewMode === 'card' ? (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-24">
+                                        {state.groups.map(group => (
+                                            <div key={group.id} className={`group-card bg-white rounded-xl shadow-sm border-2 transition-all relative flex flex-col overflow-hidden ${group.isHonor ? 'border-yellow-400 ring-4 ring-yellow-100 shadow-xl scale-[1.02] z-10' : 'border-gray-200'}`}>
+                                                
+                                                {/* 背景浮水印 (新增) */}
+                                                {group.logo && (
+                                                    <div 
+                                                        className="absolute inset-0 z-0 pointer-events-none opacity-20 bg-no-repeat bg-center bg-contain transition-all duration-500"
+                                                        style={{ backgroundImage: `url(${group.logo})`, margin: '20px' }}
+                                                    />
+                                                )}
+
+                                                {group.isHonor && (
+                                                    <div className="absolute -top-5 -right-4 z-20 animate-bounce-short">
+                                                        <Icons.Medal className="w-12 h-12 text-yellow-500 drop-shadow-lg"/>
+                                                        <div className="absolute top-10 left-0 w-full text-center text-xs font-bold text-yellow-600 bg-yellow-100 px-1 rounded">榮譽小組</div>
+                                                    </div>
+                                                )}
+                                                
+                                                {/* Header Content (加上 relative z-10 確保在浮水印上層) */}
+                                                <div className="relative z-10 p-3 border-b bg-gray-50/90 rounded-t-lg flex justify-between items-center backdrop-blur-sm">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="relative group/logo">
+                                                            <input type="file" accept="image/png, image/jpeg" className="hidden" id={`upload-${group.id}`} onChange={(e) => handleGroupLogoUpload(e, group.id)} />
+                                                            <label htmlFor={`upload-${group.id}`} className="cursor-pointer transition hover:scale-110 block" title="更換背景圖">
+                                                                {group.logo ? (
+                                                                    <div className="w-8 h-8 rounded-full border border-gray-300 overflow-hidden bg-white shadow-sm">
+                                                                         <img src={group.logo} className="w-full h-full object-cover opacity-80" />
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-300 hover:text-gray-600 transition shadow-inner">
+                                                                        <Icons.Image className="w-4 h-4" />
+                                                                    </div>
+                                                                )}
+                                                            </label>
+                                                        </div>
+                                                        <input value={group.name} onChange={(e) => setState(p => ({...p, groups: p.groups.map(g => g.id === group.id ? {...g, name: e.target.value} : g)}))} className="font-bold text-gray-800 bg-transparent w-12 text-center focus:bg-white focus:ring-1 focus:ring-blue-300 rounded text-lg"/>
+                                                        <span className="text-gray-500 font-bold text-sm mt-1">組</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-1 no-print">
+                                                        <button onClick={() => handleScore('-', group.id)} className="w-7 h-7 flex items-center justify-center rounded bg-white border hover:bg-red-50 text-gray-600 font-bold shadow-sm transition">-</button>
+                                                        <span className={`w-8 text-center font-mono font-bold text-lg ${group.score > 0 ? 'text-blue-600' : 'text-gray-400'}`}>{group.score}</span>
+                                                        <button onClick={() => handleScore('+', group.id)} className="w-7 h-7 flex items-center justify-center rounded bg-white border hover:bg-blue-50 text-blue-600 font-bold shadow-sm transition">+</button>
+                                                        <button onClick={() => handleScore('honor', group.id)} className={`ml-1 p-1 rounded hover:bg-yellow-50 transition ${group.isHonor ? 'text-yellow-500' : 'text-gray-300'}`}><Icons.Medal className="w-5 h-5"/></button>
+                                                    </div>
+                                                    <div className="hidden print-only font-bold text-xl border-2 border-gray-800 rounded px-3 py-1">{group.score}</div>
+                                                </div>
+
+                                                {/* Students Slots (加上 relative z-10) */}
+                                                <div className="relative z-10 p-3 flex-1 space-y-2 bg-white/50">
+                                                    {state.roles.map(role => {
+                                                        const student = getStudent(group.id, role.id);
+                                                        return (
+                                                            <div key={role.id} onDragOver={handleDragOver} onDrop={(e) => handleDropToRole(e, group.id, role.id)} className={`relative p-2 rounded border transition-all min-h-[56px] flex items-center gap-3 ${role.color} ${student ? 'border-transparent shadow-sm bg-opacity-90' : 'border-dashed border-gray-300 bg-opacity-30 hover:bg-opacity-50'}`}>
+                                                                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-white/80 flex items-center justify-center text-xs font-bold text-gray-600 shadow-sm backdrop-blur-sm" title={role.desc}>{role.name[0]}</div>
+                                                                <div className="flex-1 min-w-0">
+                                                                    <div className="text-[10px] text-gray-500 uppercase font-bold tracking-wider mb-0.5">{role.name}</div>
+                                                                    <div className={`font-bold text-sm truncate ${student ? 'text-gray-900' : 'text-gray-400 italic'}`}>{student ? student.name : '拖曳至此'}</div>
+                                                                </div>
+                                                                {student && (<button onClick={() => unassignStudent(student.id)} className="no-print absolute -top-1 -right-1 bg-white rounded-full p-1 shadow text-gray-400 hover:text-red-500 opacity-0 hover:opacity-100 transition transform hover:scale-110"><Icons.X className="w-3 h-3"/></button>)}
+                                                            </div>
+                                                        )
+                                                    })}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="bg-white shadow-md rounded-xl overflow-hidden border border-gray-200 pb-20">
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-sm text-left">
+                                                <thead>
+                                                    <tr className="bg-gray-100 text-gray-700 border-b">
+                                                        <th className="p-4 border-r sticky left-0 bg-gray-100 z-10 w-40 font-bold">職務 \ 組別</th>
+                                                        {state.groups.map(g => (
+                                                            <th key={g.id} className="p-3 border-r min-w-[140px] text-center bg-gray-50/50">
+                                                                <div className="flex flex-col items-center">
+                                                                    <div className="flex items-center gap-1 mb-2">
+                                                                        <div className="relative group/logo">
+                                                                            <input type="file" accept="image/png, image/jpeg" className="hidden" id={`upload-tbl-${g.id}`} onChange={(e) => handleGroupLogoUpload(e, g.id)} />
+                                                                            <label htmlFor={`upload-tbl-${g.id}`} className="cursor-pointer">
+                                                                                {g.logo ? (
+                                                                                    <img src={g.logo} className="w-6 h-6 rounded-full object-cover border border-gray-300" />
+                                                                                ) : (
+                                                                                    <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-300 hover:text-gray-600 transition">
+                                                                                        <Icons.Image className="w-3 h-3" />
+                                                                                    </div>
+                                                                                )}
+                                                                            </label>
+                                                                        </div>
+                                                                        {g.isHonor && <Icons.Medal className="w-4 h-4 text-yellow-500"/>}
+                                                                        <span className="font-bold text-lg text-gray-800">{g.name} 組</span>
+                                                                    </div>
+                                                                    <div className="flex items-center gap-1 mt-1 bg-white px-2 py-1 rounded border shadow-sm"><span className="no-print cursor-pointer hover:text-red-500 font-bold px-1 select-none" onClick={() => handleScore('-', g.id)}>-</span><span className="font-mono font-bold text-blue-600 w-6 text-center">{g.score}</span><span className="no-print cursor-pointer hover:text-blue-500 font-bold px-1 select-none" onClick={() => handleScore('+', g.id)}>+</span></div>
+                                                                </div>
+                                                            </th>
+                                                        ))}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {state.roles.map(role => (
+                                                        <tr key={role.id} className="hover:bg-gray-50/30">
+                                                            <td className={`p-3 border-r border-b sticky left-0 z-10 ${role.color}`}><div className="font-bold text-gray-800">{role.name}</div></td>
+                                                            {state.groups.map(g => {
+                                                                const student = getStudent(g.id, role.id);
+                                                                return (
+                                                                    <td key={g.id} onDragOver={handleDragOver} onDrop={(e) => handleDropToRole(e, g.id, role.id)} className={`p-2 border-r border-b text-center transition-colors relative h-16 ${student ? 'bg-white' : 'bg-gray-50/20 hover:bg-blue-50/30'}`}>{student ? (<div className="group relative w-full h-full flex items-center justify-center"><span className="font-bold text-gray-800 text-lg">{student.name}</span><button onClick={() => unassignStudent(student.id)} className="no-print absolute top-0 right-0 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 p-1"><Icons.X className="w-3 h-3"/></button></div>) : (<span className="text-gray-300 text-xs no-print select-none">拖入</span>)}</td>
+                                                                )
+                                                            })}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="mt-8 mb-20 bg-white p-6 rounded-xl shadow-sm border border-gray-200 class-rules">
+                                    <div className="flex items-center gap-2 mb-3 pb-2 border-b"><span className="text-2xl">📜</span><h3 className="font-bold text-gray-800 text-lg">班級公約</h3></div>
+                                    <textarea className="w-full h-32 p-3 border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-100 text-gray-700 bg-yellow-50/20 leading-relaxed" value={state.meta.rules} onChange={(e) => handleMetaChange('rules', e.target.value)} placeholder="在此輸入課堂守則..."/>
+                                </div>
+                                <div className="text-center text-gray-400 text-xs pb-6 no-print">© 2025 Ken Cheng • Created with Gemini Script & Tailwind CSS</div>
+                            </div>
+                        </main>
+                    </div>
+
+                    {/* Global Praise Button (Bottom Left) */}
+                    <div className="fixed bottom-6 left-6 z-50 no-print">
+                        <button onClick={triggerGlobalPraise} className="holo-btn px-4 py-2 rounded-full flex items-center gap-2 text-gray-800 font-bold text-sm cursor-pointer select-none hover:scale-105 active:scale-95 transition transform">
+                            <div className="bg-yellow-100 p-1 rounded">👏</div>
+                            <span>聲情讚賞</span>
+                        </button>
+                    </div>
+
+                    <div className="fixed bottom-6 right-6 z-50 no-print">
+                        <div className="holo-btn px-4 py-2 rounded-full flex items-center gap-2 text-gray-800 font-bold text-sm cursor-default select-none group">
+                            <div className="bg-purple-100 p-1 rounded"><Icons.Computer className="w-4 h-4 text-purple-600"/></div><span>Ken Cheng 設計</span>
+                        </div>
+                    </div>
+
+                    {showImportModal && (
+                        <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 no-print animate-fade-in">
+                            <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+                                <div className="p-5 border-b flex justify-between items-center bg-gray-50"><h3 className="font-bold text-xl text-gray-800">資料管理</h3><button onClick={() => setShowImportModal(false)} className="text-gray-400 hover:text-gray-600 bg-gray-200 rounded-full w-8 h-8 flex items-center justify-center">✕</button></div>
+                                <div className="p-6 overflow-y-auto space-y-8">
+                                    <div className="space-y-4">
+                                        <h4 className="font-bold text-gray-700 border-l-4 border-blue-500 pl-2">📁 檔案匯入</h4>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="relative border-2 border-dashed border-gray-300 rounded-xl p-4 text-center hover:bg-blue-50 hover:border-blue-400 transition cursor-pointer group"><input type="file" onChange={handleExcelImport} className="absolute inset-0 opacity-0 cursor-pointer" accept=".xlsx, .xls"/><div className="text-3xl mb-2 group-hover:scale-110 transition">📊</div><div className="font-bold text-gray-700 text-sm">Excel 名單</div><div className="text-xs text-gray-400 mt-1">.xlsx / .xls</div></div>
+                                            <div className="relative border-2 border-dashed border-gray-300 rounded-xl p-4 text-center hover:bg-blue-50 hover:border-blue-400 transition cursor-pointer group"><input type="file" onChange={handleBackupImport} className="absolute inset-0 opacity-0 cursor-pointer" accept=".json"/><div className="text-3xl mb-2 group-hover:scale-110 transition">💾</div><div className="font-bold text-gray-700 text-sm">JSON 備份檔</div><div className="text-xs text-gray-400 mt-1">還原設定</div></div>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-4">
+                                        <h4 className="font-bold text-gray-700 border-l-4 border-green-500 pl-2">📝 快速貼上</h4>
+                                        <div><textarea value={importText} onChange={(e) => setImportText(e.target.value)} placeholder="請貼上學生姓名，用逗號或換行分隔...&#10;例：陳大文, 李小明, 張三" className="w-full h-32 border rounded-lg p-3 text-sm focus:ring-2 focus:ring-green-200 outline-none resize-none"/><button onClick={parseTextImport} disabled={!importText.trim()} className="mt-3 w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm">確認新增名單</button></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
